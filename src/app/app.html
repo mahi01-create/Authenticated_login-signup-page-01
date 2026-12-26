@@ -1,0 +1,233 @@
+
+<div class="page">
+  <div class="login-card">
+
+    @if (userEmail()) {
+      <div class="success-icon" aria-hidden="true">✓</div>
+      <h1 class="success-title">{{ successMessage() }}</h1>
+      <p class="subtitle">{{ userEmail() }}</p>
+
+      <div class="session-box">
+        <div class="session-row">
+          <span>Access token expires in</span>
+          <strong class="token-timer" [class.expiring]="tokenSecondsLeft() <= 60">
+            {{ formattedTokenCountdown() }}
+          </strong>
+        </div>
+        <p class="session-hint">
+          Short-lived access tokens auto-rotate using your refresh token.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="refreshSession(false)"
+        [disabled]="isRefreshing()"
+      >
+        {{ isRefreshing() ? 'Refreshing Token...' : 'Refresh Session Token' }}
+      </button>
+      <button type="button" class="primary-btn" (click)="logout()">Sign Out</button>
+    } @else {
+      <div class="logo">S</div>
+
+      <h1>{{ isSignup() ? 'Create Account' : 'Welcome Back' }}</h1>
+      <p class="subtitle">
+        {{ isSignup() ? 'Sign up to get started with Secure Login' : 'Sign in to continue to your account' }}
+      </p>
+
+      <div class="tabs" role="tablist" aria-label="Authentication mode">
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="!isSignup()"
+          [attr.aria-selected]="!isSignup()"
+          (click)="setMode('login')"
+        >
+          Sign In
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="isSignup()"
+          [attr.aria-selected]="isSignup()"
+          (click)="setMode('signup')"
+        >
+          Sign Up
+        </button>
+      </div>
+
+      <form (submit)="onSubmit($event)" novalidate>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            [(ngModel)]="email"
+            name="email"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-wrapper">
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              [placeholder]="isSignup() ? 'Create a strong password' : 'Enter your password'"
+              [ngModel]="password"
+              (ngModelChange)="onPasswordInput($event)"
+              name="password"
+              [attr.autocomplete]="isSignup() ? 'new-password' : 'current-password'"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-pw"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (isSignup()) {
+            <ul class="pw-rules" aria-label="Password requirements">
+              <li [class.met]="hasMinLength()">8+ characters</li>
+              <li [class.met]="hasUppercase()">Uppercase letter</li>
+              <li [class.met]="hasLowercase()">Lowercase letter</li>
+              <li [class.met]="hasNumber()">Number</li>
+            </ul>
+          }
+        </div>
+
+        @if (isSignup()) {
+          <div class="field">
+            <label for="confirmPassword">Confirm Password</label>
+            <div class="password-wrapper">
+              <input
+                id="confirmPassword"
+                [type]="showConfirmPassword() ? 'text' : 'password'"
+                placeholder="Re-enter your password"
+                [(ngModel)]="confirmPassword"
+                name="confirmPassword"
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                (click)="toggleConfirmPasswordVisibility()"
+                [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
+              >
+                {{ showConfirmPassword() ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="field captcha-field">
+            <div class="captcha-label-row">
+              <label for="captchaAnswer">Security Verification (CAPTCHA)</label>
+              <span
+                class="captcha-counter"
+                [class.warn]="captchaWrongAttempts() > 0"
+                [class.locked]="captchaLocked()"
+              >
+                @if (captchaLocked()) {
+                  Locked ({{ captchaRetryAfter() }}s)
+                } @else {
+                  {{ captchaAttemptsUsed() }}/{{ captchaMaxAttempts() }} attempts · {{ captchaWrongRemaining() }} wrong left
+                }
+              </span>
+            </div>
+            <div class="captcha-row">
+              @if (captchaImage()) {
+                <img
+                  class="captcha-image"
+                  [src]="captchaImage()"
+                  alt="CAPTCHA security code"
+                />
+              } @else {
+                <div class="captcha-placeholder">
+                  @if (captchaLocked()) {
+                    Locked ({{ captchaRetryAfter() }}s)
+                  } @else {
+                    {{ captchaLoading() ? 'Loading...' : 'Unavailable' }}
+                  }
+                </div>
+              }
+              <button
+                type="button"
+                class="captcha-refresh"
+                (click)="loadCaptcha()"
+                [disabled]="captchaLoading() || captchaLocked()"
+              >
+                {{ captchaLoading() ? '...' : 'Refresh' }}
+              </button>
+            </div>
+            <input
+              id="captchaAnswer"
+              type="text"
+              placeholder="Enter the code shown above"
+              [(ngModel)]="captchaAnswer"
+              name="captchaAnswer"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="10"
+              [disabled]="captchaLocked()"
+              required
+            />
+          </div>
+        }
+
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="isLoading() || (isSignup() && captchaLocked())"
+        >
+          @if (isLoading()) {
+            {{ isSignup() ? 'Creating Account...' : 'Signing In...' }}
+          } @else if (isSignup() && captchaLocked()) {
+            Locked ({{ captchaRetryAfter() }}s)
+          } @else {
+            {{ isSignup() ? 'Create Account' : 'Sign In' }}
+          }
+        </button>
+
+      </form>
+
+      <p class="footer">
+        @if (isSignup()) {
+          Already have an account?
+          <button type="button" class="link-btn" (click)="setMode('login')">Sign in</button>
+        } @else {
+          New here?
+          <button type="button" class="link-btn" (click)="setMode('signup')">Sign up</button>
+        }
+      </p>
+    }
+
+    @if (message()) {
+      <div
+        class="alert"
+        role="alert"
+        [class.alert-success]="messageType() === 'success'"
+        [class.alert-error]="messageType() === 'error'"
+        [class.alert-info]="messageType() === 'info'"
+      >
+        <span>{{ message() }}</span>
+        @if (suggestSwitchMode(); as target) {
+          <button type="button" class="alert-action" (click)="setMode(target)">
+            {{ target === 'signup' ? 'Go to Sign Up' : 'Go to Sign In' }}
+          </button>
+        }
+      </div>
+    }
+
+  </div>
+</div>
